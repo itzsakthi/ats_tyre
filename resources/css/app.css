@@ -1,0 +1,80 @@
+@import 'tailwindcss';
+@import 'dynaura/styles.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-ats-blue: #074799;
+    --color-ats-royal: #0A4DA2;
+}
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+        font-family: var(--font-sans);
+        letter-spacing: 0;
+    }
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Apple-style instant pointer-down feedback */
+.apple-press {
+    transition: transform 100ms ease-out, background-color 150ms ease, box-shadow 150ms ease;
+    touch-action: manipulation;
+}
+
+.apple-press:active {
+    transform: scale(0.97);
+}
+
+/* Translucent floating header material */
+.apple-glass-header {
+    background: rgba(7, 71, 153, 0.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.apple-glass-surface {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Symmetric spring-like drawer & sheet transition */
+.apple-drawer-panel {
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    will-change: transform;
+}
+
+.apple-backdrop {
+    transition: opacity 260ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .apple-press,
+    .apple-drawer-panel,
+    .apple-backdrop {
+        transition: opacity 150ms ease !important;
+        transform: none !important;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .apple-glass-header {
+        background: #074799;
+        backdrop-filter: none;
+    }
+    .apple-glass-surface {
+        background: #ffffff;
+        backdrop-filter: none;
+    }
+}
