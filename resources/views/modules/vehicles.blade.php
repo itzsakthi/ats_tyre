@@ -5,122 +5,179 @@
 @section('content')
 @php
     $canCreate = auth()->user()->hasPermission('vehicles', 'create');
+    $isAdmin = auth()->user()->isAdmin();
 @endphp
 
 <div class="space-y-5">
     <!-- Page Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Vehicles</h1>
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Vehicles</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Active <span id="vehicles-active-count" class="font-semibold text-emerald-600 tabular-nums">{{ str_pad((string) $activeVehiclesCount, 2, '0', STR_PAD_LEFT) }}</span>
+                vehicles across {{ $isAdmin ? 'all fleets' : (auth()->user()->fleet?->name ?? 'your fleet') }}
+            </p>
+        </div>
 
         @if ($canCreate)
-            <button
-                type="button"
-                id="btn-add-vehicle"
-                class="apple-press inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B5CE6] hover:bg-[#4B4CD6] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Add Vehicle</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    id="btn-add-vehicle"
+                    class="apple-press inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B5CE6] hover:bg-[#4B4CD6] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+                >
+                    <x-icons.add-vehicle-truck class="w-4 h-4" />
+                    <span>+ Add Vehicle</span>
+                </button>
+                <button
+                    type="button"
+                    id="btn-add-coach"
+                    class="apple-press inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#5B5CE6]/30 bg-white hover:bg-indigo-50/70 text-[#074799] text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
+                >
+                    <x-icons.add-vehicle-coach class="w-4 h-4" />
+                    <span>Add Coach</span>
+                </button>
+            </div>
         @endif
     </div>
 
     <!-- Vehicles Card -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-        <!-- Card Header + Search + 3 Live Filters -->
-        <div class="px-5 py-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div>
-                <h2 class="text-base font-bold text-slate-900 tracking-tight">Vehicles</h2>
-                <p class="text-xs font-semibold text-emerald-600 mt-0.5 tabular-nums">
-                    Active <span id="vehicles-active-count">{{ str_pad((string) $activeVehiclesCount, 2, '0', STR_PAD_LEFT) }}</span>
-                </p>
-            </div>
-
-            <form id="vehicles-filter-form" data-url="{{ route('vehicles.index') }}" class="flex flex-wrap items-center gap-2">
-                <div class="relative w-full sm:w-56">
-                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.35-4.35"/>
-                        </svg>
+        <!-- Card Header + 8 Live Filter Dropdowns -->
+        <div class="px-5 py-4 border-b border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <h2 class="text-base font-bold text-slate-900 tracking-tight">Fleet Vehicles</h2>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 tabular-nums">
+                        Showing <span id="vehicles-filtered-count" class="ml-1">{{ $vehicles->total() }}</span>
                     </span>
-                    <input
-                        id="vehicles-search"
-                        name="search"
-                        type="search"
-                        value="{{ request('search') }}"
-                        placeholder="Search"
-                        autocomplete="off"
-                        class="w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-9 pr-3 py-1.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
-                    >
                 </div>
 
+                <button
+                    type="button"
+                    id="vehicles-reset-filters"
+                    class="text-xs font-semibold text-slate-500 hover:text-[#5B5CE6] transition-colors cursor-pointer"
+                >
+                    Reset Filters
+                </button>
+            </div>
+
+            <form id="vehicles-filter-form" data-url="{{ route('vehicles.index') }}" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2">
+                @if ($isAdmin)
+                    <select
+                        name="tmc_id"
+                        aria-label="Filter by TMC Name"
+                        class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
+                    >
+                        <option value="">All TMC Name</option>
+                        @foreach ($tmcs as $tmc)
+                            <option value="{{ $tmc->id }}" @selected(request('tmc_id') == $tmc->id)>{{ $tmc->name }}</option>
+                        @endforeach
+                    </select>
+
+                    <select
+                        name="fleet_id"
+                        aria-label="Filter by Fleet Name"
+                        class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
+                    >
+                        <option value="">All Fleet Name</option>
+                        @foreach ($fleets as $fleet)
+                            <option value="{{ $fleet->id }}" @selected(request('fleet_id') == $fleet->id)>{{ $fleet->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
                 <select
-                    name="fleet_id"
-                    aria-label="Filter by Fleet"
+                    name="registration_no"
+                    aria-label="Filter by Registration"
                     class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
                 >
-                    <option value="">All Fleets</option>
-                    @foreach ($fleets as $fleet)
-                        <option value="{{ $fleet->id }}" @selected(request('fleet_id') == $fleet->id)>{{ $fleet->name }}</option>
+                    <option value="">All Registration</option>
+                    @foreach ($registrations as $reg)
+                        <option value="{{ $reg }}" @selected(request('registration_no') === $reg)>{{ $reg }}</option>
                     @endforeach
                 </select>
 
                 <select
-                    name="status"
-                    aria-label="Filter by Status"
+                    name="vehicle_type"
+                    aria-label="Filter by Vehicle Type"
                     class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
                 >
-                    <option value="">All Status</option>
-                    <option value="running" @selected(request('status') === 'running')>Running</option>
-                    <option value="maintenance" @selected(request('status') === 'maintenance')>Maintenance</option>
-                    <option value="breakdown" @selected(request('status') === 'breakdown')>Breakdown</option>
-                    <option value="idle" @selected(request('status') === 'idle')>Idle</option>
+                    <option value="">All Vehicle Type</option>
+                    @foreach ($vehicleTypes as $vType)
+                        <option value="{{ $vType }}" @selected(request('vehicle_type') === $vType)>{{ $vType }}</option>
+                    @endforeach
                 </select>
 
                 <select
-                    name="inspection_status"
-                    aria-label="Filter by Inspection Status"
+                    name="axle_layout"
+                    aria-label="Filter by Axle Configuration"
                     class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
                 >
-                    <option value="">All Inspection</option>
-                    <option value="done" @selected(request('inspection_status') === 'done')>Done</option>
-                    <option value="due" @selected(request('inspection_status') === 'due')>Due</option>
-                    <option value="overdue" @selected(request('inspection_status') === 'overdue')>Overdue</option>
-                    <option value="idle" @selected(request('inspection_status') === 'idle')>Idle</option>
+                    <option value="">All Axle Config</option>
+                    @foreach ($axleLayouts as $layout)
+                        <option value="{{ $layout }}" @selected(request('axle_layout') === $layout)>{{ $layout }}</option>
+                    @endforeach
+                </select>
+
+                <select
+                    name="inspection_location"
+                    aria-label="Filter by Inspection Location"
+                    class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
+                >
+                    <option value="">All Inspection Location</option>
+                    @foreach ($inspectionLocations as $loc)
+                        <option value="{{ $loc }}" @selected(request('inspection_location') === $loc)>{{ $loc }}</option>
+                    @endforeach
+                </select>
+
+                <select
+                    name="inspection_month"
+                    aria-label="Filter by Last Inspection Month"
+                    class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
+                >
+                    <option value="">Last Insp. Month</option>
+                    @foreach ($inspectionMonths as $monthVal)
+                        <option value="{{ $monthVal }}" @selected(request('inspection_month') === $monthVal)>
+                            {{ \Carbon\Carbon::createFromFormat('Y-m', $monthVal)->format('M Y') }}
+                        </option>
+                    @endforeach
+                </select>
+
+                <select
+                    name="inspection_date"
+                    aria-label="Filter by Last Inspection Date"
+                    class="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#5B5CE6] focus:bg-white focus:outline-none cursor-pointer"
+                >
+                    <option value="">Last Insp. Date</option>
+                    @foreach ($inspectionDates as $dateVal)
+                        <option value="{{ $dateVal }}" @selected(request('inspection_date') === $dateVal)>
+                            {{ \Carbon\Carbon::parse($dateVal)->format('d M Y') }}
+                        </option>
+                    @endforeach
                 </select>
             </form>
         </div>
 
-        <!-- Responsive Table -->
+        <!-- Responsive 10-Column Table -->
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100 text-left text-sm">
                 <thead class="bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>
-                        <th class="px-4 py-3 w-10">
-                            <input
-                                id="vehicles-select-all"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-slate-300 text-[#5B5CE6] focus:ring-[#5B5CE6]/30 cursor-pointer"
-                                aria-label="Select all vehicles"
-                            >
-                        </th>
-                        <th class="px-4 py-3">Vehicle No.</th>
-                        <th class="px-4 py-3">Fleet</th>
-                        <th class="px-4 py-3">Type</th>
-                        <th class="px-4 py-3">Layout</th>
-                        <th class="px-4 py-3">Driver</th>
-                        <th class="px-4 py-3">Branch</th>
-                        <th class="px-4 py-3">Current KM</th>
-                        <th class="px-4 py-3">Last Inspection</th>
+                        <th class="px-4 py-3">S.No</th>
+                        <th class="px-4 py-3">Registration</th>
+                        <th class="px-4 py-3">Remaining Tread (mm)</th>
                         <th class="px-4 py-3">Health Score</th>
-                        <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3">Inspection status</th>
-                        <th class="px-4 py-3 text-right">Actions</th>
+                        <th class="px-4 py-3">Inflation Pressure</th>
+                        <th class="px-4 py-3">Problem Vs Rectification</th>
+                        <th class="px-4 py-3">Last Inspection</th>
+                        <th class="px-4 py-3">Alignment</th>
+                        <th class="px-4 py-3">Rotation</th>
+                        <th class="px-4 py-3 text-right">Last Inspection Sheet</th>
                     </tr>
                 </thead>
                 <tbody id="vehicles-table-body" class="divide-y divide-slate-100 bg-white text-slate-700">
-                    @include('modules.partials.vehicles-table-body', ['vehicles' => $vehicles])
+                    @include('modules.partials.vehicles-table-body', ['vehicles' => $vehicles, 'thresholds' => $thresholds])
                 </tbody>
             </table>
         </div>
@@ -343,6 +400,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbody = document.getElementById('vehicles-table-body');
     const paginationEl = document.getElementById('vehicles-pagination');
     const activeCountEl = document.getElementById('vehicles-active-count');
+    const filteredCountEl = document.getElementById('vehicles-filtered-count');
+    const resetFiltersBtn = document.getElementById('vehicles-reset-filters');
     const selectAll = document.getElementById('vehicles-select-all');
 
     const drawer = document.getElementById('vehicle-drawer');
@@ -380,7 +439,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = await res.json();
 
         tbody.innerHTML = data.html;
-        activeCountEl.textContent = String(data.activeVehiclesCount).padStart(2, '0');
+        if (activeCountEl) activeCountEl.textContent = String(data.activeVehiclesCount).padStart(2, '0');
+        if (filteredCountEl) filteredCountEl.textContent = String(data.filteredCount ?? 0);
 
         if (data.pagination) {
             paginationEl.innerHTML = data.pagination;
@@ -402,6 +462,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     filterForm?.querySelectorAll('select').forEach((sel) => {
         sel.addEventListener('change', () => fetchVehicles());
+    });
+
+    resetFiltersBtn?.addEventListener('click', () => {
+        filterForm?.querySelectorAll('select').forEach((sel) => {
+            sel.value = '';
+        });
+        fetchVehicles();
     });
 
     paginationEl?.addEventListener('click', (e) => {
@@ -461,6 +528,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('btn-add-vehicle')?.addEventListener('click', openAddVehicle);
+    document.getElementById('btn-add-coach')?.addEventListener('click', () => {
+        openAddVehicle();
+        const typeEl = document.getElementById('vehicle-type');
+        if (typeEl) {
+            typeEl.value = 'Bus';
+        }
+    });
 
     form?.addEventListener('submit', (e) => {
         e.preventDefault();

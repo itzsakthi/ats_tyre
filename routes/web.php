@@ -10,6 +10,7 @@ use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\TmcController;
 use App\Http\Controllers\TyreController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
@@ -37,18 +38,17 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:alerts,update')
         ->name('alerts.resolve');
 
-    Route::get('/fleets', [FleetController::class, 'index'])
-        ->middleware('permission:fleets,read')
-        ->name('fleets.index');
-    Route::post('/fleets', [FleetController::class, 'store'])
-        ->middleware('permission:fleets,create')
-        ->name('fleets.store');
-    Route::put('/fleets/{fleet}', [FleetController::class, 'update'])
-        ->middleware('permission:fleets,update')
-        ->name('fleets.update');
-    Route::delete('/fleets/{fleet}', [FleetController::class, 'destroy'])
-        ->middleware('permission:fleets,delete')
-        ->name('fleets.destroy');
+    Route::middleware('admin')->group(function () {
+        Route::get('/tmcs', [TmcController::class, 'index'])->name('tmcs.index');
+        Route::post('/tmcs', [TmcController::class, 'store'])->name('tmcs.store');
+        Route::put('/tmcs/{tmc}', [TmcController::class, 'update'])->name('tmcs.update');
+        Route::delete('/tmcs/{tmc}', [TmcController::class, 'destroy'])->name('tmcs.destroy');
+
+        Route::get('/fleets', [FleetController::class, 'index'])->name('fleets.index');
+        Route::post('/fleets', [FleetController::class, 'store'])->name('fleets.store');
+        Route::put('/fleets/{fleet}', [FleetController::class, 'update'])->name('fleets.update');
+        Route::delete('/fleets/{fleet}', [FleetController::class, 'destroy'])->name('fleets.destroy');
+    });
 
     Route::get('/vehicles', [VehicleController::class, 'index'])
         ->middleware('permission:vehicles,read')

@@ -19,6 +19,7 @@ class User extends Authenticatable
         'password',
         'role_id',
         'fleet_id',
+        'tmc_id',
         'branch',
         'avatar_url',
         'status',
@@ -45,6 +46,11 @@ class User extends Authenticatable
     public function fleet(): BelongsTo
     {
         return $this->belongsTo(Fleet::class);
+    }
+
+    public function tmc(): BelongsTo
+    {
+        return $this->belongsTo(Tmc::class);
     }
 
     public function inspections(): HasMany

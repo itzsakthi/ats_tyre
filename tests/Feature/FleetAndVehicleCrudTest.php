@@ -6,6 +6,7 @@ use App\Models\Fleet;
 use App\Models\MaintenanceSchedule;
 use App\Models\Role;
 use App\Models\SystemSetting;
+use App\Models\Tmc;
 use App\Models\Tyre;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -56,7 +57,7 @@ class FleetAndVehicleCrudTest extends TestCase
 
         $this->admin = User::create([
             'name' => 'Musfiq',
-            'email' => 'admin@eats.in',
+            'email' => 'admin@ats.in',
             'password' => Hash::make('password'),
             'role_id' => $this->adminRole->id,
             'status' => 'active',
@@ -70,13 +71,24 @@ class FleetAndVehicleCrudTest extends TestCase
 
     public function test_admin_can_crud_fleets_and_auto_create_fleet_manager_account(): void
     {
+        $tmc = Tmc::create([
+            'name' => 'ATS Madurai TMC',
+            'code' => 'TMC-MDU',
+            'contact_person' => 'Karthikeyan S',
+            'phone' => '+91 98421 33440',
+            'location' => 'Madurai',
+            'status' => 'active',
+        ]);
+
         $this->actingAs($this->admin)
             ->get(route('fleets.index'))
             ->assertOk()
-            ->assertSee('Fleet Management');
+            ->assertSee('Fleet Management')
+            ->assertSee('Select TMC');
 
         // Create fleet with password -> auto-creates Fleet Manager user
         $createRes = $this->actingAs($this->admin)->postJson(route('fleets.store'), [
+            'tmc_id' => $tmc->id,
             'name' => 'Kaveri Cargo Movers',
             'branch_city' => 'Trichy',
             'contact_person' => 'Raja K',
@@ -106,6 +118,7 @@ class FleetAndVehicleCrudTest extends TestCase
 
         // Update fleet
         $this->actingAs($this->admin)->putJson(route('fleets.update', $fleet), [
+            'tmc_id' => $tmc->id,
             'name' => 'Kaveri Logistics',
             'branch_city' => 'Madurai',
             'contact_person' => 'Raja K',
@@ -131,7 +144,15 @@ class FleetAndVehicleCrudTest extends TestCase
 
     public function test_fleet_validation_returns_422_on_password_mismatch(): void
     {
+        $tmc = Tmc::create([
+            'name' => 'ATS Chennai TMC',
+            'code' => 'TMC-CHN',
+            'location' => 'Chennai',
+            'status' => 'active',
+        ]);
+
         $this->actingAs($this->admin)->postJson(route('fleets.store'), [
+            'tmc_id' => $tmc->id,
             'name' => 'Test Fleet',
             'branch_city' => 'Chennai',
             'contact_person' => 'Anand',
@@ -241,7 +262,7 @@ class FleetAndVehicleCrudTest extends TestCase
 
         $managerA = User::create([
             'name' => 'Manager A',
-            'email' => 'managera@eats.in',
+            'email' => 'managera@ats.in',
             'password' => Hash::make('password'),
             'role_id' => $this->fleetManagerRole->id,
             'fleet_id' => $fleetA->id,
@@ -295,7 +316,7 @@ class FleetAndVehicleCrudTest extends TestCase
 
         // 1 critical RTD (-18) + 1 low PSI (-10) = -28
         Tyre::create([
-            'serial_no' => 'EATS-TEST-01',
+            'serial_no' => 'ATS-TEST-01',
             'brand' => 'Apollo',
             'fleet_id' => $fleet->id,
             'vehicle_id' => $vehicle->id,
@@ -308,7 +329,7 @@ class FleetAndVehicleCrudTest extends TestCase
 
         // 1 watchlist RTD (-7)
         Tyre::create([
-            'serial_no' => 'EATS-TEST-02',
+            'serial_no' => 'ATS-TEST-02',
             'brand' => 'MRF',
             'fleet_id' => $fleet->id,
             'vehicle_id' => $vehicle->id,

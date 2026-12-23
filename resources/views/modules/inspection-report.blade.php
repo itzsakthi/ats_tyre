@@ -137,7 +137,7 @@
         <!-- Logo + 3-Column Metadata Table -->
         <div class="p-3 border-b border-slate-300 grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-white">
             <div class="md:col-span-2 flex flex-col items-center justify-center text-center">
-                <x-eats-logo class="h-12 w-auto" />
+                <x-ats-logo class="h-12 w-auto" />
                 <span class="text-[9px] font-bold italic text-[#074799] mt-0.5">{{ $companyProfile['company_tagline'] }}</span>
                 <span class="text-[8px] text-slate-500 leading-tight mt-0.5">{{ $companyProfile['company_phone'] }}</span>
             </div>

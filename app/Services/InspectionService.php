@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class InspectionService
 {
@@ -502,8 +501,10 @@ class InspectionService
             'title' => $attributes['title'],
             'message' => $attributes['message'],
             'category' => $attributes['category'],
+            'alert_category' => 'problem_rectification',
             'severity' => $attributes['severity'],
             'is_resolved' => false,
+            'rectification_status' => 'Open',
         ]);
     }
 }

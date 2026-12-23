@@ -18,6 +18,7 @@ class Tyre extends Model
         'vehicle_id',
         'slot_position',
         'lifecycle_stage',
+        'stock_category',
         'current_rtd_mm',
         'initial_rtd_mm',
         'current_psi',

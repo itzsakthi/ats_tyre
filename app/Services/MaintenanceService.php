@@ -118,8 +118,10 @@ class MaintenanceService
             'title' => "{$vehicle->registration_no} — {$schedule->task_type_label} overdue",
             'message' => 'Overdue by '.MaintenanceSchedule::formatKm($overdueBy).' KM (Due at '.MaintenanceSchedule::formatKm($dueAtKm).' KM)',
             'category' => $schedule->task_type,
+            'alert_category' => 'periodical_maintenance',
             'severity' => $overdueBy > $this->getDueSoonBufferKm() ? 'critical' : 'warning',
             'is_resolved' => false,
+            'rectification_status' => 'Open',
         ]);
     }
 
@@ -133,6 +135,7 @@ class MaintenanceService
             ->where('is_resolved', false)
             ->update([
                 'is_resolved' => true,
+                'rectification_status' => 'Rectified',
                 'severity' => 'resolved',
                 'resolved_by' => $user?->id,
                 'resolved_at' => now(),

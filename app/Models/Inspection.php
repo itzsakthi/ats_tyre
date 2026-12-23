@@ -18,6 +18,8 @@ class Inspection extends Model
         'odometer_km',
         'speed_kmh',
         'location',
+        'route',
+        'inspection_location',
         'inspection_date',
         'inspection_time',
         'total_tyres',

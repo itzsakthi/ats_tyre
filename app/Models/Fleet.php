@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Fleet extends Model
 {
     protected $fillable = [
+        'tmc_id',
         'name',
         'code',
         'branch_city',
@@ -16,6 +18,11 @@ class Fleet extends Model
         'contact_phone',
         'status',
     ];
+
+    public function tmc(): BelongsTo
+    {
+        return $this->belongsTo(Tmc::class);
+    }
 
     public function users(): HasMany
     {

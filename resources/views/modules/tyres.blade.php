@@ -253,7 +253,8 @@
                     <option value="new">New</option>
                     <option value="running" selected>Running</option>
                     <option value="retread">Retread</option>
-                    <option value="awaiting_retread">Awaiting Retread</option>
+                    <option value="awaiting_retread">Worn Out-Good casing</option>
+                    <option value="Damaged-Repairable">Damaged-Repairable</option>
                     <option value="scrap">Scrap</option>
                 </select>
                 <p class="text-[11px] text-rose-600 mt-1 hidden" data-error-for="lifecycle_stage"></p>

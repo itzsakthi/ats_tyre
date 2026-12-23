@@ -18,9 +18,7 @@
                 id="btn-add-fleet"
                 class="apple-press inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B5CE6] hover:bg-[#4B4CD6] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
             >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
+                <x-icons.add-fleet class="w-4 h-4" />
                 <span>Add Fleet</span>
             </button>
         @endif
@@ -71,6 +69,7 @@
                             >
                         </th>
                         <th class="px-4 py-3">Fleet Name</th>
+                        <th class="px-4 py-3">TMC Name</th>
                         <th class="px-4 py-3">Branch</th>
                         <th class="px-4 py-3">Vehicles</th>
                         <th class="px-4 py-3">Type</th>
@@ -137,6 +136,22 @@
     <form id="fleet-form" method="POST" action="{{ route('fleets.store') }}" class="space-y-4">
         @csrf
         <input type="hidden" name="_method" id="fleet-form-method" value="POST">
+
+        <div>
+            <label for="fleet-tmc-id" class="block text-xs font-semibold text-slate-700 mb-1.5">TMC Name</label>
+            <select
+                id="fleet-tmc-id"
+                name="tmc_id"
+                required
+                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-[#5B5CE6] focus:outline-none focus:ring-2 focus:ring-[#5B5CE6]/15 cursor-pointer"
+            >
+                <option value="">Select TMC</option>
+                @foreach ($tmcs ?? [] as $tmc)
+                    <option value="{{ $tmc->id }}">{{ $tmc->name }}</option>
+                @endforeach
+            </select>
+            <p data-error-for="tmc_id" class="hidden text-xs text-rose-600 mt-1"></p>
+        </div>
 
         <div>
             <label for="fleet-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Fleet Name</label>
@@ -350,6 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (drawerTitle) drawerTitle.textContent = 'Edit Fleet';
         if (passwordHint) passwordHint.textContent = '(leave blank to keep current password)';
 
+        document.getElementById('fleet-tmc-id').value = fleet.tmc_id || '';
         document.getElementById('fleet-name').value = fleet.name || '';
         document.getElementById('fleet-branch').value = fleet.branch_city || '';
         document.getElementById('fleet-contact-person').value = fleet.contact_person || '';

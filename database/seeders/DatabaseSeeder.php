@@ -10,6 +10,7 @@ use App\Models\MaintenanceHistory;
 use App\Models\MaintenanceSchedule;
 use App\Models\Role;
 use App\Models\SystemSetting;
+use App\Models\Tmc;
 use App\Models\Tyre;
 use App\Models\TyreCostLog;
 use App\Models\User;
@@ -46,6 +47,7 @@ class DatabaseSeeder extends Seeder
             'permissions' => [
                 'dashboard' => $allCrud,
                 'alerts' => $allCrud,
+                'tmcs' => $allCrud,
                 'fleets' => $allCrud,
                 'vehicles' => $allCrud,
                 'inspections' => $allCrud,
@@ -112,12 +114,24 @@ class DatabaseSeeder extends Seeder
             ],
         ]);
 
+        // 2b. TMCs
+        $tmcsData = [
+            ['name' => 'ATS Chennai TMC', 'code' => 'TMC-CHN', 'contact_person' => 'Aravind Raj', 'phone' => '+91 98401 11220', 'location' => 'Chennai', 'status' => 'active'],
+            ['name' => 'ATS Madurai TMC', 'code' => 'TMC-MDU', 'contact_person' => 'Karthikeyan S', 'phone' => '+91 98421 33440', 'location' => 'Madurai', 'status' => 'active'],
+            ['name' => 'ATS Coimbatore TMC', 'code' => 'TMC-CBE', 'contact_person' => 'Senthil Kumar', 'phone' => '+91 98940 55660', 'location' => 'Coimbatore', 'status' => 'active'],
+        ];
+
+        $tmcs = [];
+        foreach ($tmcsData as $t) {
+            $tmcs[$t['code']] = Tmc::updateOrCreate(['code' => $t['code']], $t);
+        }
+
         // 3. Fleets
         $fleetsData = [
-            ['name' => 'Sri Murugan Logistics', 'code' => 'SML', 'branch_city' => 'Madurai', 'vehicle_types' => 'HCV / Trailer', 'contact_person' => 'Mani T', 'contact_phone' => '+91 98421 44120', 'status' => 'active'],
-            ['name' => 'Lakshmi Transport', 'code' => 'LKT', 'branch_city' => 'Chennai', 'vehicle_types' => 'LCV / MCV', 'contact_person' => 'Kumar A', 'contact_phone' => '+91 98402 77310', 'status' => 'active'],
-            ['name' => 'Velu Brothers', 'code' => 'VLB', 'branch_city' => 'Coimbatore', 'vehicle_types' => 'Bus / Coach', 'contact_person' => 'Velu S', 'contact_phone' => '+91 98940 55218', 'status' => 'active'],
-            ['name' => 'PR Logistics', 'code' => 'PRL', 'branch_city' => 'Salem', 'vehicle_types' => 'HCV / Trailer', 'contact_person' => 'Prakash R', 'contact_phone' => '+91 94431 88902', 'status' => 'active'],
+            ['tmc_id' => $tmcs['TMC-MDU']->id, 'name' => 'Sri Murugan Logistics', 'code' => 'SML', 'branch_city' => 'Madurai', 'vehicle_types' => 'HCV / Trailer', 'contact_person' => 'Mani T', 'contact_phone' => '+91 98421 44120', 'status' => 'active'],
+            ['tmc_id' => $tmcs['TMC-CHN']->id, 'name' => 'Lakshmi Transport', 'code' => 'LKT', 'branch_city' => 'Chennai', 'vehicle_types' => 'LCV / MCV', 'contact_person' => 'Kumar A', 'contact_phone' => '+91 98402 77310', 'status' => 'active'],
+            ['tmc_id' => $tmcs['TMC-CBE']->id, 'name' => 'Velu Brothers', 'code' => 'VLB', 'branch_city' => 'Coimbatore', 'vehicle_types' => 'Bus / Coach', 'contact_person' => 'Velu S', 'contact_phone' => '+91 98940 55218', 'status' => 'active'],
+            ['tmc_id' => $tmcs['TMC-CBE']->id, 'name' => 'PR Logistics', 'code' => 'PRL', 'branch_city' => 'Salem', 'vehicle_types' => 'HCV / Trailer', 'contact_person' => 'Prakash R', 'contact_phone' => '+91 94431 88902', 'status' => 'active'],
         ];
 
         $fleets = [];
@@ -135,29 +149,32 @@ class DatabaseSeeder extends Seeder
             'status' => 'active',
         ]);
 
-        $mani = User::updateOrCreate(['email' => 'mani.t@eats.in'], [
+        $mani = User::updateOrCreate(['email' => 'mani.t@ats.in'], [
             'name' => 'Mani T',
             'password' => Hash::make('password'),
             'role_id' => $fleetManagerRole->id,
             'fleet_id' => $fleets['SML']->id,
+            'tmc_id' => $fleets['SML']->tmc_id,
             'branch' => 'Madurai',
             'status' => 'active',
         ]);
 
-        $suresh = User::updateOrCreate(['email' => 'suresh.m@eats.in'], [
+        $suresh = User::updateOrCreate(['email' => 'suresh.m@ats.in'], [
             'name' => 'Suresh M',
             'password' => Hash::make('password'),
             'role_id' => $inspectorRole->id,
             'fleet_id' => $fleets['SML']->id,
+            'tmc_id' => $fleets['SML']->tmc_id,
             'branch' => 'Madurai',
             'status' => 'active',
         ]);
 
-        $kumar = User::updateOrCreate(['email' => 'kumar.a@eats.in'], [
+        $kumar = User::updateOrCreate(['email' => 'kumar.a@ats.in'], [
             'name' => 'Kumar A',
             'password' => Hash::make('password'),
             'role_id' => $maintenanceRole->id,
             'fleet_id' => $fleets['LKT']->id,
+            'tmc_id' => $fleets['LKT']->tmc_id,
             'branch' => 'Chennai',
             'status' => 'active',
         ]);
@@ -186,6 +203,14 @@ class DatabaseSeeder extends Seeder
                 ['registration_no' => $v['registration_no']],
                 [
                     'fleet_id' => $fleet->id,
+                    'branch' => $fleet->branch_city,
+                    'route' => match ($fleet->branch_city) {
+                        'Chennai' => 'Chennai — Bengaluru NH48',
+                        'Coimbatore' => 'Coimbatore — Kochi NH544',
+                        'Salem' => 'Salem — Madurai NH44',
+                        default => 'Madurai — Chennai NH44',
+                    },
+                    'inspection_location' => $fleet->branch_city.' Hub',
                     'category' => $v['category'],
                     'make_model' => $v['make_model'],
                     'odometer_km' => $v['odometer_km'],
@@ -215,7 +240,7 @@ class DatabaseSeeder extends Seeder
             for ($slot = 1; $slot <= $vehicle->tyre_slots_count; $slot++) {
                 $slotName = 'P'.$slot;
                 $brandInfo = $brands[($tyreCounter - 1) % count($brands)];
-                $serial = sprintf('EATS-%s-%04d', strtoupper(substr($brandInfo['brand'], 0, 3)), $tyreCounter);
+                $serial = sprintf('ATS-%s-%04d', strtoupper(substr($brandInfo['brand'], 0, 3)), $tyreCounter);
 
                 // Deterministic critical/warning slots matching UI alerts
                 $rtd = 11.2;
@@ -254,6 +279,7 @@ class DatabaseSeeder extends Seeder
                     'vehicle_id' => $vehicle->id,
                     'slot_position' => $slotName,
                     'lifecycle_stage' => $stage,
+                    'stock_category' => $stage === 'retread' ? 'Retread' : 'New',
                     'current_rtd_mm' => $rtd,
                     'initial_rtd_mm' => 16.0,
                     'current_psi' => $psi,
@@ -267,11 +293,12 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Unmounted inventory stock tyres (new, retread, awaiting_retread, scrap)
+        // Unmounted inventory stock tyres (5 stock categories)
         $stockStages = [
             'new' => 14,
             'retread' => 10,
             'awaiting_retread' => 6,
+            'Damaged-Repairable' => 4,
             'scrap' => 8,
         ];
         $fleetList = array_values($fleets);
@@ -279,12 +306,20 @@ class DatabaseSeeder extends Seeder
             for ($i = 0; $i < $count; $i++) {
                 $brandInfo = $brands[($tyreCounter - 1) % count($brands)];
                 $fleet = $fleetList[$i % count($fleetList)];
-                $serial = sprintf('EATS-STK-%04d', $tyreCounter);
+                $serial = sprintf('ATS-STK-%04d', $tyreCounter);
                 $rtd = match ($stage) {
                     'new' => 16.0,
                     'retread' => 13.5,
                     'awaiting_retread' => 3.2,
+                    'Damaged-Repairable' => 4.5,
                     'scrap' => 1.4,
+                };
+                $stockCategory = match ($stage) {
+                    'new' => 'New',
+                    'retread' => 'Retread',
+                    'awaiting_retread' => 'Worn Out-Good casing',
+                    'Damaged-Repairable' => 'Damaged-Repairable',
+                    'scrap' => 'Scrap',
                 };
 
                 Tyre::updateOrCreate(['serial_no' => $serial], [
@@ -295,6 +330,7 @@ class DatabaseSeeder extends Seeder
                     'vehicle_id' => null,
                     'slot_position' => null,
                     'lifecycle_stage' => $stage,
+                    'stock_category' => $stockCategory,
                     'current_rtd_mm' => $rtd,
                     'initial_rtd_mm' => 16.0,
                     'current_psi' => $stage === 'new' ? 0 : 85,
@@ -335,6 +371,8 @@ class DatabaseSeeder extends Seeder
                     'inspector_id' => $target['inspector']->id,
                     'driver_name' => $vehicle->driver_name,
                     'odometer_km' => $vehicle->odometer_km,
+                    'route' => $vehicle->route,
+                    'inspection_location' => $vehicle->inspection_location,
                     'inspection_date' => $target['date'],
                     'total_tyres' => count($slotTyres),
                     'critical_count' => $criticalCount,
@@ -364,6 +402,8 @@ class DatabaseSeeder extends Seeder
                         'psi' => $psi,
                         'condition' => $condition,
                         'issue_type' => $issueType,
+                        'alert_category' => $issueType ? (in_array($issueType, ['alignment', 'rotation'], true) ? 'periodical_maintenance' : 'problem_rectification') : null,
+                        'rectification_status' => 'Open',
                         'remarks' => $issueType ? ucfirst($issueType).' attention required' : 'Normal tread & pressure',
                     ]);
                 }
@@ -381,8 +421,10 @@ class DatabaseSeeder extends Seeder
                     'title' => 'TN 38 AC 2341 — Tyre P3',
                     'message' => 'RTD 2.1mm — Critical replacement needed',
                     'category' => 'rtd_critical',
+                    'alert_category' => 'problem_rectification',
                     'severity' => 'critical',
                     'is_resolved' => false,
+                    'rectification_status' => 'Open',
                     'created_at' => Carbon::now()->subMinutes(18),
                     'updated_at' => Carbon::now()->subMinutes(18),
                 ],
@@ -394,8 +436,10 @@ class DatabaseSeeder extends Seeder
                     'title' => 'TN 59 BK 9102 — Tyre P7',
                     'message' => 'Low pressure 68 PSI',
                     'category' => 'pressure',
+                    'alert_category' => 'problem_rectification',
                     'severity' => 'warning',
                     'is_resolved' => false,
+                    'rectification_status' => 'Open',
                     'created_at' => Carbon::now()->subMinutes(42),
                     'updated_at' => Carbon::now()->subMinutes(42),
                 ],
@@ -407,10 +451,87 @@ class DatabaseSeeder extends Seeder
                     'title' => 'TN 45 GH 3310 — Sidewall damage',
                     'message' => 'Immediate removal advised',
                     'category' => 'sidewall',
+                    'alert_category' => 'problem_rectification',
                     'severity' => 'critical',
                     'is_resolved' => false,
+                    'rectification_status' => 'Open',
                     'created_at' => Carbon::now()->subHours(2),
                     'updated_at' => Carbon::now()->subHours(2),
+                ],
+                [
+                    'fleet_id' => $fleets['SML']->id,
+                    'vehicle_id' => $vehicles['TN 38 AC 2341']->id,
+                    'tyre_id' => $mountedTyresByVehicle['TN 38 AC 2341']['P8']->id,
+                    'slot_position' => 'P8',
+                    'title' => 'TN 38 AC 2341 — Tyre P8',
+                    'message' => 'Uneven shoulder wear (RTD 2.6mm) — Check camber & replace',
+                    'category' => 'wear',
+                    'alert_category' => 'problem_rectification',
+                    'severity' => 'critical',
+                    'is_resolved' => false,
+                    'rectification_status' => 'Open',
+                    'created_at' => Carbon::now()->subHours(3),
+                    'updated_at' => Carbon::now()->subHours(3),
+                ],
+                [
+                    'fleet_id' => $fleets['LKT']->id,
+                    'vehicle_id' => $vehicles['TN 22 AK 7701']->id,
+                    'tyre_id' => $mountedTyresByVehicle['TN 22 AK 7701']['P2']->id,
+                    'slot_position' => 'P2',
+                    'title' => 'TN 22 AK 7701 — Over-inflation',
+                    'message' => 'High pressure 104 PSI detected (Max 100 PSI) — Bleed to 92 PSI',
+                    'category' => 'pressure',
+                    'alert_category' => 'problem_rectification',
+                    'severity' => 'warning',
+                    'is_resolved' => false,
+                    'rectification_status' => 'Open',
+                    'created_at' => Carbon::now()->subHours(5),
+                    'updated_at' => Carbon::now()->subHours(5),
+                ],
+                [
+                    'fleet_id' => $fleets['VLB']->id,
+                    'vehicle_id' => $vehicles['TN 12 DF 5523']->id,
+                    'tyre_id' => $mountedTyresByVehicle['TN 12 DF 5523']['P3']->id,
+                    'slot_position' => 'P3',
+                    'title' => 'TN 12 DF 5523 — Tread puncture',
+                    'message' => 'Embedded nail found on crown area — Patch repair required',
+                    'category' => 'damage',
+                    'alert_category' => 'problem_rectification',
+                    'severity' => 'warning',
+                    'is_resolved' => false,
+                    'rectification_status' => 'Open',
+                    'created_at' => Carbon::now()->subHours(7),
+                    'updated_at' => Carbon::now()->subHours(7),
+                ],
+                [
+                    'fleet_id' => $fleets['LKT']->id,
+                    'vehicle_id' => $vehicles['TN 11 JK 8832']->id,
+                    'tyre_id' => $mountedTyresByVehicle['TN 11 JK 8832']['P1']->id,
+                    'slot_position' => 'P1',
+                    'title' => 'TN 11 JK 8832 — Valve cap missing',
+                    'message' => 'Missing brass valve extension cap on steer axle P1',
+                    'category' => 'vehicle_parts',
+                    'alert_category' => 'problem_rectification',
+                    'severity' => 'info',
+                    'is_resolved' => false,
+                    'rectification_status' => 'Open',
+                    'created_at' => Carbon::now()->subHours(9),
+                    'updated_at' => Carbon::now()->subHours(9),
+                ],
+                [
+                    'fleet_id' => $fleets['PRL']->id,
+                    'vehicle_id' => $vehicles['TN 30 RS 9012']->id,
+                    'tyre_id' => $mountedTyresByVehicle['TN 30 RS 9012']['P6']->id,
+                    'slot_position' => 'P6',
+                    'title' => 'TN 30 RS 9012 — Dual mating mismatch',
+                    'message' => '2.4mm RTD difference between inner P5 & outer P6 duals',
+                    'category' => 'wear',
+                    'alert_category' => 'problem_rectification',
+                    'severity' => 'warning',
+                    'is_resolved' => false,
+                    'rectification_status' => 'Open',
+                    'created_at' => Carbon::now()->subHours(11),
+                    'updated_at' => Carbon::now()->subHours(11),
                 ],
                 [
                     'fleet_id' => $fleets['LKT']->id,
@@ -420,8 +541,10 @@ class DatabaseSeeder extends Seeder
                     'title' => 'TN 22 AK 7701 — Alignment due',
                     'message' => 'Overdue by 2,300 KM',
                     'category' => 'alignment',
+                    'alert_category' => 'periodical_maintenance',
                     'severity' => 'info',
                     'is_resolved' => false,
+                    'rectification_status' => 'Open',
                     'created_at' => Carbon::now()->subHours(4),
                     'updated_at' => Carbon::now()->subHours(4),
                 ],
@@ -433,8 +556,10 @@ class DatabaseSeeder extends Seeder
                     'title' => 'TN 37 LM 2094 — Rotation due',
                     'message' => 'Scheduled 40,000 KM axle rotation',
                     'category' => 'rotation',
+                    'alert_category' => 'periodical_maintenance',
                     'severity' => 'warning',
                     'is_resolved' => false,
+                    'rectification_status' => 'Open',
                     'created_at' => Carbon::now()->subHours(6),
                     'updated_at' => Carbon::now()->subHours(6),
                 ],

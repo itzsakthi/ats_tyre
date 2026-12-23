@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Alert;
 use App\Models\Fleet;
 use App\Models\Role;
+use App\Models\Tmc;
 use App\Models\User;
 use App\Services\DataScopeService;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ class FleetController extends Controller
             ->count();
 
         $query = (clone $baseQuery)
+            ->with('tmc:id,name,code')
             ->withCount(['vehicles', 'tyres'])
             ->withMax('inspections', 'inspection_date')
             ->withMax('vehicles', 'last_inspection_at');
@@ -56,12 +58,15 @@ class FleetController extends Controller
             ]);
         }
 
-        return view('modules.fleets', compact('fleets', 'totalFleets', 'activeAlertsCount'));
+        $tmcs = Tmc::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code', 'location']);
+
+        return view('modules.fleets', compact('fleets', 'totalFleets', 'activeAlertsCount', 'tmcs'));
     }
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'tmc_id' => ['required', 'integer', 'exists:tmcs,id'],
             'name' => ['required', 'string', 'max:120'],
             'branch_city' => ['required', 'string', 'max:120'],
             'contact_person' => ['required', 'string', 'max:120'],
@@ -75,6 +80,7 @@ class FleetController extends Controller
 
         $fleet = DB::transaction(function () use ($validated, &$managerEmail) {
             $fleet = Fleet::create([
+                'tmc_id' => $validated['tmc_id'],
                 'name' => $validated['name'],
                 'code' => $this->generateUniqueCode($validated['name']),
                 'branch_city' => $validated['branch_city'],
@@ -111,6 +117,7 @@ class FleetController extends Controller
         }
 
         $validated = $request->validate([
+            'tmc_id' => ['required', 'integer', 'exists:tmcs,id'],
             'name' => ['required', 'string', 'max:120'],
             'branch_city' => ['required', 'string', 'max:120'],
             'contact_person' => ['required', 'string', 'max:120'],
@@ -122,6 +129,7 @@ class FleetController extends Controller
 
         DB::transaction(function () use ($fleet, $validated) {
             $fleet->update([
+                'tmc_id' => $validated['tmc_id'],
                 'name' => $validated['name'],
                 'branch_city' => $validated['branch_city'],
                 'vehicle_types' => ! empty($validated['vehicle_types']) ? $validated['vehicle_types'] : $fleet->vehicle_types,
@@ -195,6 +203,7 @@ class FleetController extends Controller
         if ($existingManager) {
             $existingManager->update([
                 'name' => $managerName,
+                'tmc_id' => $fleet->tmc_id,
                 'branch' => $fleet->branch_city,
                 'password' => Hash::make($password),
                 'status' => $userStatus,
@@ -205,10 +214,10 @@ class FleetController extends Controller
 
         $slugBase = Str::slug($fleet->contact_person ?: $fleet->name, '.');
         $slugBase = $slugBase !== '' ? $slugBase : 'fleet.manager';
-        $email = $slugBase.'@eats.in';
+        $email = $slugBase.'@ats.in';
         $counter = 1;
         while (User::where('email', $email)->exists()) {
-            $email = $slugBase.$counter.'@eats.in';
+            $email = $slugBase.$counter.'@ats.in';
             $counter++;
         }
 
@@ -218,6 +227,7 @@ class FleetController extends Controller
             'password' => Hash::make($password),
             'role_id' => $role?->id,
             'fleet_id' => $fleet->id,
+            'tmc_id' => $fleet->tmc_id,
             'branch' => $fleet->branch_city,
             'status' => $userStatus,
         ]);

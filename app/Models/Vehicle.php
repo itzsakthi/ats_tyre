@@ -19,6 +19,8 @@ class Vehicle extends Model
         'driver_name',
         'driver_phone',
         'branch',
+        'route',
+        'inspection_location',
         'tyre_slots_count',
         'health_status',
         'health_score',

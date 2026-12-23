@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Fleet;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,14 @@ class DataScopeService
 
         if ($user->fleet_id) {
             return $query->where($fleetColumn, $user->fleet_id);
+        }
+
+        if ($user->tmc_id) {
+            $fleetIds = Fleet::where('tmc_id', $user->tmc_id)->pluck('id')->all();
+
+            return $fleetIds !== []
+                ? $query->whereIn($fleetColumn, $fleetIds)
+                : $query->whereRaw('1 = 0');
         }
 
         return $query->whereRaw('1 = 0');
@@ -55,7 +64,15 @@ class DataScopeService
             return null;
         }
 
-        return $user->fleet_id ? [$user->fleet_id] : [];
+        if ($user->fleet_id) {
+            return [$user->fleet_id];
+        }
+
+        if ($user->tmc_id) {
+            return Fleet::where('tmc_id', $user->tmc_id)->pluck('id')->all();
+        }
+
+        return [];
     }
 
     public function can(User $user, string $module, string $action = 'read'): bool

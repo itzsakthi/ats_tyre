@@ -18,6 +18,8 @@ class InspectionItem extends Model
         'condition',
         'issue_type',
         'damage_type',
+        'alert_category',
+        'rectification_status',
         'image_path',
         'remarks',
         'observations',

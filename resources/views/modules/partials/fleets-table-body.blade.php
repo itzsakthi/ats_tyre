@@ -11,6 +11,7 @@
 
         $fleetPayload = [
             'id' => $fleet->id,
+            'tmc_id' => $fleet->tmc_id,
             'name' => $fleet->name,
             'branch_city' => $fleet->branch_city,
             'contact_person' => $fleet->contact_person,
@@ -29,6 +30,7 @@
             >
         </td>
         <td class="px-4 py-3.5 font-semibold text-slate-900 whitespace-nowrap">{{ $fleet->name }}</td>
+        <td class="px-4 py-3.5 text-xs font-medium text-[#074799] whitespace-nowrap">{{ $fleet->tmc?->name ?? '—' }}</td>
         <td class="px-4 py-3.5 text-slate-700 whitespace-nowrap">{{ $fleet->branch_city }}</td>
         <td class="px-4 py-3.5 tabular-nums font-semibold text-slate-800 whitespace-nowrap">{{ $fleet->vehicles_count }}</td>
         <td class="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">{{ $fleet->vehicle_types }}</td>
@@ -76,7 +78,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="9" class="px-5 py-10 text-center text-xs text-slate-400">
+        <td colspan="10" class="px-5 py-10 text-center text-xs text-slate-400">
             No fleets found matching your search.
         </td>
     </tr>

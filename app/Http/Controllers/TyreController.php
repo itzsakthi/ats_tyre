@@ -113,6 +113,8 @@ class TyreController extends Controller
             return response()->json(['message' => 'Unauthorized or missing fleet assignment.'], 403);
         }
 
+        $stockCategory = $this->resolveStockCategory($validated['stock_category'] ?? null, $validated['lifecycle_stage']);
+
         $tyre = Tyre::create([
             'serial_no' => trim($validated['serial_no']),
             'brand' => $validated['brand'],
@@ -125,6 +127,7 @@ class TyreController extends Controller
             'initial_rtd_mm' => $validated['current_rtd_mm'],
             'current_psi' => $validated['current_psi'],
             'lifecycle_stage' => $validated['lifecycle_stage'],
+            'stock_category' => $stockCategory,
             'installed_at' => $validated['vehicle_id'] ? now()->toDateString() : null,
         ]);
 
@@ -152,6 +155,8 @@ class TyreController extends Controller
 
         $fleetId = $this->resolveFleetId($validated['vehicle_id'] ?? null, $user) ?? $tyre->fleet_id;
 
+        $stockCategory = $this->resolveStockCategory($validated['stock_category'] ?? null, $validated['lifecycle_stage']);
+
         $tyre->update([
             'serial_no' => trim($validated['serial_no']),
             'brand' => $validated['brand'],
@@ -163,6 +168,7 @@ class TyreController extends Controller
             'current_rtd_mm' => $validated['current_rtd_mm'],
             'current_psi' => $validated['current_psi'],
             'lifecycle_stage' => $validated['lifecycle_stage'],
+            'stock_category' => $stockCategory,
             'installed_at' => $validated['vehicle_id'] ? ($tyre->installed_at ?? now()->toDateString()) : null,
         ]);
 
@@ -217,8 +223,30 @@ class TyreController extends Controller
             'slot_position' => ['nullable', 'string', 'max:15'],
             'current_rtd_mm' => ['required', 'numeric', 'min:0', 'max:30'],
             'current_psi' => ['required', 'integer', 'min:0', 'max:200'],
-            'lifecycle_stage' => ['required', Rule::in(['new', 'running', 'retread', 'awaiting_retread', 'scrap'])],
+            'lifecycle_stage' => ['required', Rule::in([
+                'new', 'running', 'retread', 'awaiting_retread', 'scrap',
+                'New', 'Retread', 'Worn Out-Good casing', 'Damaged-Repairable', 'Scrap',
+            ])],
+            'stock_category' => ['nullable', Rule::in([
+                'New', 'Retread', 'Worn Out-Good casing', 'Damaged-Repairable', 'Scrap',
+            ])],
         ]);
+    }
+
+    private function resolveStockCategory(?string $stockCategory, string $lifecycleStage): string
+    {
+        if ($stockCategory) {
+            return $stockCategory;
+        }
+
+        return match ($lifecycleStage) {
+            'new', 'New', 'running' => 'New',
+            'retread', 'Retread' => 'Retread',
+            'awaiting_retread', 'Worn Out-Good casing' => 'Worn Out-Good casing',
+            'Damaged-Repairable' => 'Damaged-Repairable',
+            'scrap', 'Scrap' => 'Scrap',
+            default => 'New',
+        };
     }
 
     private function resolveFleetId(mixed $vehicleId, $user): ?int

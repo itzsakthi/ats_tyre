@@ -15,8 +15,10 @@ class Alert extends Model
         'title',
         'message',
         'category',
+        'alert_category',
         'severity',
         'is_resolved',
+        'rectification_status',
         'resolved_by',
         'resolved_at',
     ];

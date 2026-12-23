@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Fleet;
+use App\Models\SystemSetting;
+use App\Models\Tmc;
 use App\Models\Vehicle;
 use App\Services\DataScopeService;
 use App\Services\VehicleHealthService;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,6 +17,15 @@ use Illuminate\View\View;
 
 class VehicleController extends Controller
 {
+    private const MAINTENANCE_ALERT_CATEGORIES = [
+        'alignment',
+        'rotation',
+        'powdering',
+        'retread',
+        'tyre_replacement',
+        'replacement',
+    ];
+
     public function __construct(
         private readonly DataScopeService $scope,
         private readonly VehicleHealthService $healthService
@@ -26,14 +39,27 @@ class VehicleController extends Controller
         $activeVehiclesCount = (clone $baseQuery)->where('status', 'running')->count();
 
         $query = (clone $baseQuery)
-            ->with(['fleet'])
-            ->withCount('tyres');
+            ->with([
+                'fleet.tmc',
+                'tyres:id,vehicle_id,current_rtd_mm,current_psi',
+                'inspections' => fn ($q) => $q->latest('inspection_date')->latest('id'),
+                'maintenanceSchedules' => fn ($q) => $q->whereIn('task_type', ['alignment', 'rotation'])->latest('id'),
+            ])
+            ->withCount([
+                'tyres',
+                'alerts as open_problems_count' => function (Builder $q) {
+                    $q->where('is_resolved', false)
+                        ->where('alert_category', '!=', 'periodical_maintenance')
+                        ->whereNotIn('category', self::MAINTENANCE_ALERT_CATEGORIES);
+                },
+            ]);
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('registration_no', 'like', "%{$search}%")
                     ->orWhere('driver_name', 'like', "%{$search}%")
                     ->orWhere('branch', 'like', "%{$search}%")
+                    ->orWhere('inspection_location', 'like', "%{$search}%")
                     ->orWhere('category', 'like', "%{$search}%")
                     ->orWhere('vehicle_type', 'like', "%{$search}%")
                     ->orWhere('axle_layout', 'like', "%{$search}%")
@@ -41,8 +67,49 @@ class VehicleController extends Controller
             });
         }
 
-        if ($request->filled('fleet_id')) {
+        if ($user->isAdmin() && $request->filled('tmc_id')) {
+            $tmcId = (int) $request->input('tmc_id');
+            $query->whereHas('fleet', fn (Builder $fq) => $fq->where('tmc_id', $tmcId));
+        }
+
+        if ($user->isAdmin() && $request->filled('fleet_id')) {
             $query->where('fleet_id', (int) $request->input('fleet_id'));
+        }
+
+        if ($request->filled('registration_no')) {
+            $query->where('registration_no', (string) $request->input('registration_no'));
+        }
+
+        if ($request->filled('vehicle_type')) {
+            $query->where('vehicle_type', (string) $request->input('vehicle_type'));
+        }
+
+        if ($request->filled('axle_layout')) {
+            $query->where('axle_layout', (string) $request->input('axle_layout'));
+        }
+
+        if ($request->filled('inspection_location')) {
+            $loc = (string) $request->input('inspection_location');
+            $query->where(function (Builder $q) use ($loc) {
+                $q->where('inspection_location', $loc)
+                    ->orWhere('branch', $loc);
+            });
+        }
+
+        if ($request->filled('inspection_month')) {
+            $month = (string) $request->input('inspection_month');
+            if (preg_match('/^\d{4}-\d{2}$/', $month)) {
+                [$year, $mon] = explode('-', $month);
+                $query->whereYear('last_inspection_at', (int) $year)
+                    ->whereMonth('last_inspection_at', (int) $mon);
+            }
+        }
+
+        if ($request->filled('inspection_date')) {
+            $date = (string) $request->input('inspection_date');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                $query->whereDate('last_inspection_at', $date);
+            }
         }
 
         if ($request->filled('status')) {
@@ -54,21 +121,74 @@ class VehicleController extends Controller
         }
 
         $vehicles = $query->orderBy('registration_no')->paginate(10)->withQueryString();
+        $thresholds = SystemSetting::thresholds();
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'activeVehiclesCount' => $activeVehiclesCount,
                 'filteredCount' => $vehicles->total(),
-                'html' => view('modules.partials.vehicles-table-body', compact('vehicles'))->render(),
+                'html' => view('modules.partials.vehicles-table-body', compact('vehicles', 'thresholds'))->render(),
                 'pagination' => $vehicles->hasPages() ? $vehicles->onEachSide(1)->links()->toHtml() : '',
             ]);
         }
 
+        $tmcs = $user->isAdmin()
+            ? Tmc::query()->orderBy('name')->get(['id', 'name'])
+            : collect();
+
         $fleets = $this->scope->scopeFleets(Fleet::query(), $user)
             ->orderBy('name')
-            ->get(['id', 'name', 'branch_city']);
+            ->get(['id', 'name', 'branch_city', 'tmc_id']);
 
-        return view('modules.vehicles', compact('vehicles', 'fleets', 'activeVehiclesCount'));
+        $scopedVehicles = (clone $baseQuery)->get([
+            'id',
+            'registration_no',
+            'vehicle_type',
+            'axle_layout',
+            'inspection_location',
+            'branch',
+            'last_inspection_at',
+        ]);
+
+        $registrations = $scopedVehicles->pluck('registration_no')->filter()->unique()->sort()->values();
+        $vehicleTypes = $scopedVehicles->pluck('vehicle_type')->filter()->unique()->sort()->values();
+        $axleLayouts = $scopedVehicles->pluck('axle_layout')->filter()->unique()->sort()->values();
+        $inspectionLocations = $scopedVehicles
+            ->flatMap(fn (Vehicle $v) => [$v->inspection_location, $v->branch])
+            ->filter(fn ($v) => is_string($v) && trim($v) !== '')
+            ->unique()
+            ->sort()
+            ->values();
+
+        $inspectionDates = $scopedVehicles
+            ->pluck('last_inspection_at')
+            ->filter()
+            ->map(fn (Carbon $d) => $d->format('Y-m-d'))
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $inspectionMonths = $scopedVehicles
+            ->pluck('last_inspection_at')
+            ->filter()
+            ->map(fn (Carbon $d) => $d->format('Y-m'))
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        return view('modules.vehicles', compact(
+            'vehicles',
+            'thresholds',
+            'tmcs',
+            'fleets',
+            'registrations',
+            'vehicleTypes',
+            'axleLayouts',
+            'inspectionLocations',
+            'inspectionMonths',
+            'inspectionDates',
+            'activeVehiclesCount'
+        ));
     }
 
     public function show(Request $request, Vehicle $vehicle): JsonResponse

@@ -16,7 +16,8 @@
                 ['label' => 'Alerts', 'route' => 'alerts.index', 'pattern' => 'alerts.*', 'module' => 'alerts', 'icon' => 'bell', 'badge' => $headerAlertCount ?? 0],
             ],
             'Fleet' => [
-                ['label' => 'Fleet Master', 'route' => 'fleets.index', 'pattern' => 'fleets.*', 'module' => 'fleets', 'icon' => 'truck'],
+                ['label' => 'TMC Master', 'route' => 'tmcs.index', 'pattern' => 'tmcs.*', 'module' => 'tmcs', 'icon' => 'tmc', 'admin_only' => true],
+                ['label' => 'Fleet Master', 'route' => 'fleets.index', 'pattern' => 'fleets.*', 'module' => 'fleets', 'icon' => 'truck', 'admin_only' => true],
                 ['label' => 'Vehicles', 'route' => 'vehicles.index', 'pattern' => 'vehicles.*', 'module' => 'vehicles', 'icon' => 'bus'],
                 ['label' => 'Inspections', 'route' => 'inspections.index', 'pattern' => 'inspections.*', 'module' => 'inspections', 'icon' => 'clipboard'],
                 ['label' => 'Tyre Master', 'route' => 'tyres.index', 'pattern' => 'tyres.*', 'module' => 'tyres', 'icon' => 'disc'],
@@ -66,7 +67,13 @@
         <nav class="flex-1 overflow-y-auto px-3.5 py-3 space-y-5">
             @foreach ($navGroups as $groupName => $items)
                 @php
-                    $visibleItems = collect($items)->filter(fn ($item) => $user->hasPermission($item['module'], 'read'));
+                    $visibleItems = collect($items)->filter(function ($item) use ($user) {
+                        if (! empty($item['admin_only']) && ! $user->isAdmin()) {
+                            return false;
+                        }
+
+                        return $user->hasPermission($item['module'], 'read');
+                    });
                 @endphp
                 @if ($visibleItems->isNotEmpty())
                     <div>
